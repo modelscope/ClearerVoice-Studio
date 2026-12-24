@@ -44,6 +44,7 @@ class network_wrapper(nn.Module):
         parser.add_argument('--sampling-rate', dest='sampling_rate', type=int, default=16000, help='Sampling rate')
         parser.add_argument('--one-time-decode-length', dest='one_time_decode_length', type=float, default=60.0, help='Max segment length for one-pass decoding')
         parser.add_argument('--decode-window', dest='decode_window', type=float, default=1.0, help='Decoding chunk size')
+        parser.add_argument('--decode-crossfade', dest='decode_crossfade', type=float, default=0.0, help='Crossfade between decoding chunks in seconds, 0 for a hard cut (MossFormer2_SE_48K only)')
 
         # FFT parameters for feature extraction
         parser.add_argument('--window-len', dest='win_len', type=int, default=400, help='Window length for framing')
