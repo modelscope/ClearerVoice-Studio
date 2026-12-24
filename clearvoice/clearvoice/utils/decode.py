@@ -352,9 +352,9 @@ def decode_one_audio_mossformer2_se_48k(model, device, inputs, args):
                 padding = window + stride - t
                 inputs = np.concatenate([inputs, np.zeros(padding)], 0)
             else:
-                if (t - window) % stride != 0:
-                    padding = t - (t - window) // stride * stride
-                    inputs = np.concatenate([inputs, np.zeros(padding)], 0)
+                # Always pad: the last window drops give_up_length samples, so an exact fit would leave a silent tail
+                padding = t - (t - window) // stride * stride
+                inputs = np.concatenate([inputs, np.zeros(padding)], 0)
 
             audio = torch.from_numpy(inputs).type(torch.FloatTensor)  # Convert to Torch tensor
             t = audio.shape[0]  # Update length after conversion
