@@ -318,7 +318,8 @@ def decode_one_audio_mossformer2_se_48k(model, device, inputs, args):
     This function decodes audio input using the following steps:
     1. Normalizes the audio input to a maximum WAV value.
     2. Checks the length of the input to decide between online decoding and batch processing.
-    3. For longer inputs, processes the audio in segments using a sliding window.
+    3. For longer inputs, processes the audio in segments using a sliding window,
+       crossfading neighbouring segments over args.decode_crossfade seconds.
     4. Computes filter banks and their deltas for the audio segment.
     5. Passes the filter banks through the model to get a predicted mask.
     6. Applies the mask to the spectrogram of the audio segment and reconstructs the audio.
@@ -360,6 +361,11 @@ def decode_one_audio_mossformer2_se_48k(model, device, inputs, args):
             t = audio.shape[0]  # Update length after conversion
             outputs = torch.from_numpy(np.zeros(t))  # Initialize output tensor
             give_up_length = (window - stride) // 2  # Determine length to ignore at the edges
+            # Crossfade centred on the segment joins, limited to the overlap (0 gives a hard cut)
+            fade_length = min(int(args.sampling_rate * args.decode_crossfade), window - stride)
+            fade_in = 0.5 - 0.5 * torch.cos(np.pi * (torch.arange(fade_length) + 0.5) / fade_length)  # Raised-cosine ramp
+            fade_start = give_up_length - fade_length // 2  # Fade position within a segment
+            fade_end = fade_start + fade_length
             dfsmn_memory_length = 0  # Placeholder for potential memory length
             current_idx = 0  # Initialize current index for sliding window
 
@@ -402,10 +408,13 @@ def decode_one_audio_mossformer2_se_48k(model, device, inputs, args):
 
                 # Store the output segment in the output tensor
                 if current_idx == 0:
-                    outputs[current_idx:current_idx + window - give_up_length] = output_segment[:-give_up_length]
+                    outputs[:stride + fade_end] = output_segment[:stride + fade_end]
                 else:
                     output_segment = output_segment[-window:]  # Get the latest window of output
-                    outputs[current_idx + give_up_length:current_idx + window - give_up_length] = output_segment[give_up_length:-give_up_length]
+                    # Blend with the tail of the previous segment, then copy up to the end of the next fade
+                    fade = slice(current_idx + fade_start, current_idx + fade_end)
+                    outputs[fade] = outputs[fade] * (1 - fade_in) + output_segment[fade_start:fade_end] * fade_in
+                    outputs[current_idx + fade_end:current_idx + stride + fade_end] = output_segment[fade_end:stride + fade_end]
                 
                 current_idx += stride  # Move to the next segment
 

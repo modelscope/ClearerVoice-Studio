@@ -13,6 +13,7 @@ output_dir: "outputs/MossFormer2_SE_48K"
 # decode parameters
 one_time_decode_length: 20 #maximum segment length for one-pass decoding (seconds), longer audio  will use segmented decoding
 decode_window: 4 #one-pass decoding length
+decode_crossfade: 0.5 #crossfade between decoding windows (seconds), at most 25% of decode_window, 0 for a hard cut
 
 # FFT parameters
 win_type: 'hamming'
